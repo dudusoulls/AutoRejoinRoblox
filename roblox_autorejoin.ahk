@@ -17,7 +17,7 @@
 ;   2) escreva o que mudou no topo do CHANGELOG.md
 ;   3) suba os dois arquivos no GitHub
 ; Quem usa o script vê o aviso "Nova versão" com as novidades e atualiza com 1 clique.
-VERSION     := "1.5.75"
+VERSION     := "1.5.76"
 GITHUB_REPO := "dudusoulls/AutoRejoinRoblox"
 GITHUB_BRANCH := "main"
 EXE_NAME := "AutoReconnectRoblox.exe"   ; nome do .exe que você sobe na Release (tem que ser EXATAMENTE esse)
@@ -9605,8 +9605,11 @@ GuildPre(hw, ox, oy, ow, oh, votes) {
         if (!ok || IsBlackDC(srcDC, cw, chh)) {
             pt := Buffer(8, 0)
             DllCall("ClientToScreen", "Ptr", hw, "Ptr", pt)
-            DllCall("BitBlt", "Ptr", srcDC, "Int", 0, "Int", 0, "Int", cw, "Int", chh
-                , "Ptr", hS, "Int", NumGet(pt, 0, "Int"), "Int", NumGet(pt, 4, "Int"), "UInt", 0x00CC0020)
+            ; só copia direto da tela se o jogo realmente estiver visível ali (nada por cima) — senão
+            ; pegava o que tivesse cobrindo (ex.: nosso app) em vez do jogo, dando imagem preta/branca
+            if IsWinClear(hw, NumGet(pt, 0, "Int"), NumGet(pt, 4, "Int"), cw, chh)
+                DllCall("BitBlt", "Ptr", srcDC, "Int", 0, "Int", 0, "Int", cw, "Int", chh
+                    , "Ptr", hS, "Int", NumGet(pt, 0, "Int"), "Int", NumGet(pt, 4, "Int"), "UInt", 0x00CC0020)
         }
         DllCall("ReleaseDC", "Ptr", 0, "Ptr", hS)
         ; o boneco se mexe e o rank vai junto: acha o ícone verde-água do rank perto da área e lê em cima dele
@@ -9902,8 +9905,11 @@ PreOcr(hw, ox, oy, ow, oh, kind, ths) {
         if (!ok || IsBlackDC(srcDC, cw, chh)) {
             pt := Buffer(8, 0)
             DllCall("ClientToScreen", "Ptr", hw, "Ptr", pt)
-            DllCall("BitBlt", "Ptr", srcDC, "Int", 0, "Int", 0, "Int", cw, "Int", chh
-                , "Ptr", hS, "Int", NumGet(pt, 0, "Int"), "Int", NumGet(pt, 4, "Int"), "UInt", 0x00CC0020)
+            ; só copia direto da tela se o jogo realmente estiver visível ali (nada por cima) — senão
+            ; pegava o que tivesse cobrindo (ex.: nosso app) em vez do jogo, dando imagem preta/branca
+            if IsWinClear(hw, NumGet(pt, 0, "Int"), NumGet(pt, 4, "Int"), cw, chh)
+                DllCall("BitBlt", "Ptr", srcDC, "Int", 0, "Int", 0, "Int", cw, "Int", chh
+                    , "Ptr", hS, "Int", NumGet(pt, 0, "Int"), "Int", NumGet(pt, 4, "Int"), "UInt", 0x00CC0020)
         }
         DllCall("ReleaseDC", "Ptr", 0, "Ptr", hS)
         sc := 8
@@ -13184,12 +13190,35 @@ AdvReport(hw, mode, wave, pearls, seen, dt) {
     }
 }
 
+; "preta" aqui quer dizer qualquer captura vazia/quebrada: se os 25 pontos amostrados saem todos da
+; MESMA cor (preto, branco ou qualquer outra), não é um frame de verdade do jogo — trata como falha
+; igual antes (só preto puro não cobria o caso de vir tudo branco, que é o mesmo tipo de erro).
 IsBlackDC(dc, w, h) {
+    first := -1
     Loop 5 {
         i := A_Index
-        Loop 5
-            if DllCall("GetPixel", "Ptr", dc, "Int", w * i // 6, "Int", h * A_Index // 6, "UInt")
+        Loop 5 {
+            px := DllCall("GetPixel", "Ptr", dc, "Int", w * i // 6, "Int", h * A_Index // 6, "UInt")
+            if (first = -1)
+                first := px
+            else if (px != first)
                 return false
+        }
+    }
+    return true
+}
+
+; a janela realmente aparece ali (sem nada por cima) nos 5 pontos (cantos + centro) da área? Usado
+; antes de copiar direto da tela — se tiver algo cobrindo, copiar da tela pega o que tá por cima
+; (outra janela, fundo preto/branco) em vez do jogo, então nesses casos é melhor não copiar nada.
+IsWinClear(hwnd, sx, sy, w, h) {
+    if DllCall("IsIconic", "Ptr", hwnd)
+        return false
+    for fp in [[0.5, 0.5], [0.1, 0.1], [0.9, 0.1], [0.1, 0.9], [0.9, 0.9]] {
+        px := sx + Round(w * fp[1]), py := sy + Round(h * fp[2])
+        hh := DllCall("WindowFromPoint", "Int64", (px & 0xFFFFFFFF) | (py << 32), "Ptr")
+        if (!hh || DllCall("GetAncestor", "Ptr", hh, "UInt", 2, "Ptr") != hwnd)
+            return false
     }
     return true
 }

@@ -1,5 +1,9 @@
 # Novidades do Auto Reconnect Roblox
 
+## v1.5.76
+- Corrigido: quando algo ficava na frente do jogo (o próprio app, por exemplo) e a captura de tela do OCR falhava, ele tava copiando o que tava cobrindo a janela (saía tudo preto ou branco na leitura). Agora só copia direto da tela quando o jogo está mesmo visível ali; se tiver coberto, não arrisca copiar a coisa errada.
+- A checagem de "captura falhou" agora também pega quando sai tudo branco (antes só pegava tudo preto).
+
 ## v1.5.75
 - Modo Ultra Lite refeito: agora funciona igual o Modo AA (mesma janela principal, sem janela separada). Ele só some do menu as abas pesadas (Leitura/OCR, Guilda, HUD, Bot, Painel, Relatório, Telemetria, Contas, Automação) e deixa só o essencial: Início, Jogo, Janela, Webhook/Notif, Opções, Logs, Ferramentas e Sobre.
 - Igual antes, os recursos escondidos ficam de verdade desligados por trás (os timers deles nem chegam a ser criados), não é só visual.
